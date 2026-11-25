@@ -55,11 +55,19 @@ fn main() {
             result.check_returncode()
             return result
 
-        def verify_build_script_output(target):
-            marker = 'cargo:warning=registry source is inside effective Cargo home'
-            outputs = [path for path in target.rglob('output') if path.is_file()
-                       and marker in path.read_text()]
-            assert len(outputs) == 1, 'missing actual registry location build-script output'
+        def verify_generated_source(metadata, captured):
+            packages = [package for package in metadata['packages']
+                        if package['name'] == 'registry-home-probe' and package['version'] == '1.0.0']
+            assert len(packages) == 1 and packages[0]['source'].startswith('registry+')
+            manifest = Path(packages[0]['manifest_path'])
+            assert (manifest.parent / 'generated-by-build-script').read_text() == 'writable'
+            if captured:
+                home = next(parent for parent in manifest.parents
+                            if (parent / '.cargo-purifier-original-home').is_file())
+                assert manifest.is_relative_to(home / 'registry/src')
+                assert (home / '.cargo-purifier-original-home').read_text() == str(caller)
+            else:
+                assert manifest.is_relative_to(caller)
 
         run(tools / 'bin/cargo', 'publish', '--registry', 'fixture', '--allow-dirty',
             '--no-verify', cwd=producer, env=native)
@@ -82,13 +90,18 @@ fn main() {
             'cachedPath': str(cached), 'expectedFixedOutputPath': expected,
         }, indent=2) + '\n')
         run(tools / 'bin/cargo', 'build', env=native)
-        verify_build_script_output(root / 'native-target')
+        metadata = json.loads(run(tools / 'bin/cargo', 'metadata', '--locked',
+                                  '--format-version', '1', env=native).stdout)
+        verify_generated_source(metadata, captured=False)
         run(tools / 'bin/cargo-purifier', 'lock', '--no-inputs')
         locks = {name: (consumer / name).read_bytes()
                  for name in ('Cargo.lock', 'cargo-purifier.lock.json')}
         run(tools / 'bin/cargo', 'build', '--locked',
                       env=dict(env, CARGO_TARGET_DIR=str(root / 'wrapped-target')))
-        verify_build_script_output(root / 'wrapped-target')
+        metadata = json.loads(run(tools / 'bin/cargo', 'metadata', '--locked',
+                                  '--format-version', '1',
+                                  env=dict(env, CARGO_TARGET_DIR=str(root / 'wrapped-target'))).stdout)
+        verify_generated_source(metadata, captured=True)
         assert all((consumer / name).read_bytes() == data for name, data in locks.items())
         assert not (caller / 'config.toml').exists()
         print('PASS cargo.composition.registry-source-under-effective-cargo-home')
