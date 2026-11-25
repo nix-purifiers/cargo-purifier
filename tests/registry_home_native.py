@@ -58,7 +58,8 @@ fn main() {
         def verify_generated_source(metadata, captured):
             packages = [package for package in metadata['packages']
                         if package['name'] == 'registry-home-probe' and package['version'] == '1.0.0']
-            assert len(packages) == 1 and packages[0]['source'].startswith('registry+')
+            assert len(packages) == 1
+            assert packages[0]['source'] in (index, 'registry+' + index)
             manifest = Path(packages[0]['manifest_path'])
             assert (manifest.parent / 'generated-by-build-script').read_text() == 'writable'
             if captured:
