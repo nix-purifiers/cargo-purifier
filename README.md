@@ -2,8 +2,7 @@
 
 cargo-purifier keeps Cargo's development workflow on locked,
 Nix-resolved dependencies. Use the normal build and test commands in your
-working tree; building the project itself in the Nix sandbox is an
-optional next step.
+working tree.
 
 cargo keeps planning and compiling the build. `Cargo.lock` already pins
 every registry download by name, version and checksum, so cargo-purifier
