@@ -19,6 +19,9 @@ in
   inherit cargo;
   # rust-analyzer on the locked sources: the editor.
   inherit rust-analyzer;
+  # The HTTP handler of cargo registries, for a purifier whose lock run
+  # records a cargo build that the build runs, such as cmake-purifier.
+  crates-io-handler = callPackage ./crates-io-handler { inherit lib; };
   # The local `cargo-purifier` command and Cargo wrapper. The optional editor
   # helper remains available separately as `rust-analyzer` above.
   # `cargo-purifier prefetch` keeps this package alive in the

@@ -74,6 +74,12 @@
                 inherit (inputs) ripgrep;
                 historicalRustSource = inputs.historical-rust;
               }
+              // import ../../../tests/cmake-cargo.nix {
+                inherit pkgs;
+                overlay = self.overlays.default;
+                cmakePurifier = inputs.cmake-purifier;
+                inherit (self.lib.purifier) httpRecordsTool;
+              }
               // import ../../../tests/current-stable.nix {
                 inherit pkgs;
                 overlay = self.overlays.default;

@@ -456,6 +456,64 @@ only in `Cargo.lock`.
 | `registries.<source>.dl` | a registry's download URL template is in its index's `config.json`, which evaluation cannot fetch without import-from-derivation |
 | `packages.<package>.bins`, `.lib` | the outputs: cargo finds binaries in `src/main.rs` and `src/bin/` without manifest entries, members may be globs, and the library's name and crate types decide its file names |
 
+## Cargo inside a CMake build
+
+A CMake project whose build runs `cargo build` itself, as TheRock builds
+Mirage, is locked by
+[cmake-purifier](https://github.com/nix-purifiers/cmake-purifier), which
+records every download of the build. The scope's `crates-io-handler` is
+the HTTP handler that cmake-purifier's lock run hands what cargo fetched:
+
+```nix
+cmake-purifier.overrideScope (_: _: {
+  httpHandlers = [ cargo-purifier.crates-io-handler ];
+})
+```
+
+cargo reads a registry over its sparse protocol: `config.json`, an index
+file per crate, and the `.crate` files it builds. An index file lists
+every published version of its crate, so a recorded copy goes stale
+when the crate publishes another. The handler reads the locked packages
+from the `Cargo.lock` files under the lock run's source and build
+directories, which cmake-purifier names in `CMAKE_PURIFIER_SOURCE_DIR`
+and `CMAKE_PURIFIER_BUILD_DIR`. It fetches `config.json` and
+each index file that cargo read again, and writes them into the lockfile
+with only the lines of the locked versions. Each `.crate` file that cargo
+downloaded becomes a file entry, checked against the checksum in
+`Cargo.lock`. The sandbox build replays these, and an unmodified
+`cargo build` runs on them with no network. It works for crates.io and
+for any registry that `Cargo.lock` names with a `sparse+` source.
+
+The handler needs these from the project:
+
+- An empty `CARGO_HOME` for the lock run. cargo reads no index file and
+  downloads no crate that its cache holds, so the lock run would miss
+  them. The handler refuses a cache that holds files the lock run did not
+  fetch, and an index file that cargo revalidated.
+  `CARGO_HOME=$(mktemp -d) cmake-purifier lock` gives cargo an empty one.
+- A `Cargo.lock` under the source or the build directory after the lock
+  run. cargo writes one beside the workspace's `Cargo.toml` when the
+  project has none.
+- The Rust toolchain on `PATH` in the lock run and in the build, and a
+  writable `CARGO_HOME` in the build, whose `HOME` is not writable:
+
+```nix
+cmake-purifier.buildCMakeProject {
+  src = ./.;
+  nativeBuildInputs = [ pkgs.cargo pkgs.rustc ];
+  preConfigure = ''
+    export CARGO_HOME=$TMPDIR/cargo-home
+  '';
+}
+```
+
+The handler does not lock git dependencies: cargo fetches them with
+libgit2 over git's smart HTTP protocol, which the replay cannot answer.
+cargo's git index protocol for crates.io, the default before cargo 1.70,
+is not handled either. `tests/fixtures/cmake-cargo` is a CMake build that
+runs cargo with crates from crates.io, and the checks `cmake-cargo` and
+`crates-io-handler` build it in the sandbox and test the handler.
+
 ## Examples
 
 For day-to-day work on these projects, use the native-tool setup and

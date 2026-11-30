@@ -1,0 +1,12 @@
+[package]
+name = "hello"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# itoa has no dependencies. home depends on windows-sys for Windows only,
+# so cargo reads the index files of windows-sys and its dependencies and
+# downloads none of them.
+[dependencies]
+itoa = "1"
+home = "0.5"

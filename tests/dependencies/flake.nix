@@ -14,5 +14,9 @@
   # A real workspace the integration checks build: ripgrep 14.1.1.
   inputs.ripgrep.url = "github:BurntSushi/ripgrep/4649aa9700619f94cf9c66876e9549d83420e16c";
   inputs.ripgrep.flake = false;
+  # The purifier whose lock run the crates-io-handler checks serve
+  # (tests/cmake-cargo.nix).
+  inputs.cmake-purifier.url = "github:nix-purifiers/cmake-purifier";
+  inputs.cmake-purifier.inputs.nixpkgs.follows = "nixpkgs";
   outputs = { ... }: { };
 }

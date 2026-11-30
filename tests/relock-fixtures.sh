@@ -56,3 +56,11 @@ cmp "$work/Cargo.lock" tests/fixtures/workspace/Cargo.lock
 cmp "$work/cargo-purifier.lock.json" tests/fixtures/workspace/cargo-purifier.lock.json
 test "$(tail -n 1 "$work/tree/Cargo.lock")" = '# the tree copy'
 test ! -e "$work/tree/cargo-purifier.lock.json"
+
+# The cmake-cargo fixture is a CMake build that runs cargo. cmake-purifier
+# locks it with the crates-io-handler, as the check cmake-cargo-tools has
+# them, and an empty CARGO_HOME, so that cargo fetches everything it reads.
+system=$(nix eval --impure --raw --expr builtins.currentSystem)
+cmakeCargoTools=$(nix build --no-link --print-out-paths ".#checks.$system.cmake-cargo-tools")
+CARGO_HOME="$work/cargo-home" PATH="$cmakeCargoTools/bin:$PATH" \
+  cmake-purifier lock -S tests/fixtures/cmake-cargo
